@@ -32,6 +32,7 @@ a{color:var(--accent)}
 :focus-visible{outline:3px solid var(--accent);outline-offset:3px;border-radius:6px}
 .wrap{max-width:1080px;margin:0 auto;padding:0 24px}
 section{padding:72px 0}
+.no-top-pad{padding-top:0}
 
 /* nav */
 nav{display:flex;justify-content:space-between;align-items:center;padding:20px 0}
@@ -140,7 +141,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
   </div>
 </div></section>
 
-<section id="beta" style="padding-top:0"><div class="wrap">
+<section id="beta" class="no-top-pad"><div class="wrap">
   <div class="head"><h2>What beta changes</h2><p>Beta controls how far the model may move away from the original. Switch between the two runs.</p></div>
   <div class="explorer">
     <div>
@@ -158,7 +159,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
   </div>
 </div></section>
 
-<section style="padding-top:0"><div class="wrap">
+<section class="no-top-pad"><div class="wrap">
   <div class="facts">
     <div class="fact"><b>Qwen2.5-0.5B</b><span>Base model</span></div>
     <div class="fact"><b>LoRA, r = 8</b><span>Lightweight training</span></div>
@@ -167,12 +168,11 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
   </div>
 </div></section>
 
-<section id="demo" style="padding-top:0"><div class="wrap">
+<section id="demo" class="no-top-pad"><div class="wrap">
   <div class="head"><h2>Try it yourself</h2><p>Pick a model, write a prompt and compare the answers. The first reply can take a minute while the model wakes up.</p></div>
   <div class="frame">
     <div class="bar2"><span>Live demo on Hugging Face Spaces</span><a href="https://huggingface.co/spaces/Maryam033/qwen-dpo-demo" target="_blank" rel="noopener">Open in a new tab</a></div>
-    <!-- Replace with your Space URL: https://USERNAME-SPACENAME.hf.space -->
-    <iframe src="https://Maryam033-qwen-dpo-demo.hf.space" title="Qwen DPO demo" loading="lazy"></iframe>
+    <iframe src="https://maryam033-qwen-dpo-demo.hf.space" title="Qwen DPO demo" loading="lazy"></iframe>
   </div>
   <p class="note">If the demo does not load, the free Space may be asleep. Open it in a new tab to wake it up.</p>
 </div></section>
@@ -182,7 +182,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
   <span>
     <a href="https://huggingface.co/Maryam033/qwen2.5-0.5b-dpo-lab10" target="_blank" rel="noopener">Model</a> &nbsp;
     <a href="https://huggingface.co/datasets/Maryam033/dpo-lab10-results" target="_blank" rel="noopener">Dataset</a> &nbsp;
-    <a href="https://github.com/Maryam033/qwen-dpo-demo" target="_blank" rel="noopener">GitHub</a>
+    <a href="https://github.com/marybaloch31-coder/qwen-dpo-demo" target="_blank" rel="noopener">GitHub</a>
   </span>
 </div></footer>
 
