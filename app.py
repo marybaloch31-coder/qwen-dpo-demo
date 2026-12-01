@@ -3,21 +3,24 @@ import torch
 from transformers import AutoTokenizer, AutoModelForCausalLM
 from peft import PeftModel
 
-# ====== CHANGE THIS to your Hugging Face model repo ======
-ADAPTER_REPO = "YOUR_USERNAME/qwen2.5-0.5b-dpo-lab10"
-# =========================================================
+ADAPTER_REPO = "Maryam033/qwen2.5-0.5b-dpo-lab10"
 BASE_MODEL = "Qwen/Qwen2.5-0.5B"
 
 tokenizer = AutoTokenizer.from_pretrained(BASE_MODEL)
 if tokenizer.pad_token is None:
     tokenizer.pad_token = tokenizer.eos_token
 
+dtype = torch.bfloat16 if torch.cuda.is_available() else torch.float32
 _cache = {}
 
 def get_model(choice):
     if choice in _cache:
         return _cache[choice]
-    base = AutoModelForCausalLM.from_pretrained(BASE_MODEL, torch_dtype=torch.float32)
+    base = AutoModelForCausalLM.from_pretrained(
+        BASE_MODEL,
+        torch_dtype=dtype,
+        device_map="auto" if torch.cuda.is_available() else None,
+    )
     if choice == "Base Model":
         model = base
     else:
@@ -28,8 +31,11 @@ def get_model(choice):
     return model
 
 def generate(prompt, choice, max_new_tokens):
+    if not prompt or not prompt.strip():
+        return "Please enter a prompt."
     model = get_model(choice)
-    inputs = tokenizer(prompt, return_tensors="pt")
+    device = next(model.parameters()).device
+    inputs = tokenizer(prompt, return_tensors="pt").to(device)
     with torch.no_grad():
         out = model.generate(
             **inputs,
@@ -37,7 +43,8 @@ def generate(prompt, choice, max_new_tokens):
             do_sample=False,
             pad_token_id=tokenizer.eos_token_id,
         )
-    return tokenizer.decode(out[0][inputs["input_ids"].shape[1]:], skip_special_tokens=True)
+    gen_tokens = out[0][inputs["input_ids"].shape[1]:]
+    return tokenizer.decode(gen_tokens, skip_special_tokens=True)
 
 demo = gr.Interface(
     fn=generate,
