@@ -1,0 +1,20 @@
+# Run this in your Colab notebook AFTER training (last cells)
+from huggingface_hub import login, HfApi
+login()  # paste your HF token (Settings > Access Tokens > Write)
+
+USER = "Maryam033"
+api = HfApi()
+
+# 1) MODEL repo (both LoRA adapters in subfolders)
+model_repo = f"{USER}/qwen2.5-0.5b-dpo-lab10"
+api.create_repo(model_repo, repo_type="model", exist_ok=True)
+api.upload_folder(folder_path="./qwen-dpo-beta-0.1", path_in_repo="beta-0.1", repo_id=model_repo)
+api.upload_folder(folder_path="./qwen-dpo-beta-0.5", path_in_repo="beta-0.5", repo_id=model_repo)
+
+# 2) DATASET repo (your result files)
+data_repo = f"{USER}/dpo-lab10-results"
+api.create_repo(data_repo, repo_type="dataset", exist_ok=True)
+for f in ["DPO_Before_After_Comparison.csv", "DPO_Evaluation_Results.csv", "DPO_Training_Logs.json"]:
+    api.upload_file(path_or_fileobj=f, path_in_repo=f, repo_id=data_repo, repo_type="dataset")
+
+print("Done! Now upload README.md to the model repo too (see guide).")
