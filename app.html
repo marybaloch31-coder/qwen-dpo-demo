@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Teaching a small model what people prefer | Qwen DPO Lab 10</title>
+<meta name="description" content="Qwen2.5-0.5B aligned with Direct Preference Optimization. Try the base model and two DPO versions.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎯</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#F4F6FB; --surface:#FFFFFF; --ink:#16213E; --muted:#5B6580; --line:#DDE2EE;
+  --chosen:#0E8F7E; --chosen-bg:#E3F5F1; --rejected:#C93A63; --rejected-bg:#FBE9EE;
+  --accent:#3A4BDB; --accent-ink:#FFFFFF; --shadow:0 1px 2px rgba(22,33,62,.06),0 12px 32px -12px rgba(22,33,62,.18);
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --paper:#10162B; --surface:#182041; --ink:#EEF1FB; --muted:#A3ACC9; --line:#2A3563;
+    --chosen:#4FD1BC; --chosen-bg:#123A3A; --rejected:#FF7A9C; --rejected-bg:#46203A;
+    --accent:#8C98FF; --accent-ink:#10162B; --shadow:0 12px 32px -12px rgba(0,0,0,.6); color-scheme:dark;
+  }
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--paper);color:var(--ink);font:400 17px/1.65 "IBM Plex Sans",system-ui,sans-serif;
+  padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}
+h1,h2,h3{font-family:"Bricolage Grotesque","IBM Plex Sans",sans-serif;line-height:1.1;margin:0;letter-spacing:-.02em}
+a{color:var(--accent)}
+:focus-visible{outline:3px solid var(--accent);outline-offset:3px;border-radius:6px}
+.wrap{max-width:1080px;margin:0 auto;padding:0 24px}
+section{padding:72px 0}
+
+/* nav */
+nav{display:flex;justify-content:space-between;align-items:center;padding:20px 0}
+nav strong{font-family:"Bricolage Grotesque",sans-serif;font-size:19px}
+nav .links{display:flex;gap:22px;font-size:15px}
+nav .links a{color:var(--muted);text-decoration:none;font-weight:500}
+nav .links a:hover{color:var(--ink)}
+@media(max-width:640px){nav .links{display:none}}
+
+/* hero */
+.hero{display:grid;grid-template-columns:1.05fr 1fr;gap:48px;align-items:center;padding:48px 0 72px}
+.hero h1{font-size:clamp(40px,6.4vw,72px);font-weight:800}
+.hero p.lead{font-size:20px;color:var(--muted);max-width:34em;margin:22px 0 30px}
+.btns{display:flex;gap:12px;flex-wrap:wrap}
+.btn{display:inline-block;padding:13px 22px;border-radius:12px;font-weight:600;text-decoration:none;border:1.5px solid var(--ink);color:var(--ink);transition:transform .15s}
+.btn:hover{transform:translateY(-2px)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.pair{display:grid;gap:14px}
+.ans{background:var(--surface);border-radius:18px;padding:20px 22px;box-shadow:var(--shadow);border-left:6px solid;position:relative}
+.ans small{display:block;font-weight:600;font-size:14px;margin-bottom:6px}
+.ans p{margin:0;font-size:16px}
+.ans.good{border-color:var(--chosen)} .ans.good small{color:var(--chosen)}
+.ans.bad{border-color:var(--rejected)} .ans.bad small{color:var(--rejected)}
+.ans.bad p{color:var(--muted)}
+.prompt{font-size:14px;color:var(--muted);padding:0 4px}
+.reveal{animation:rise .7s cubic-bezier(.2,.7,.2,1) both}
+.reveal:nth-child(3){animation-delay:.25s}
+@keyframes rise{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+@media(max-width:860px){.hero{grid-template-columns:1fr;gap:36px}}
+
+/* headings */
+.head{max-width:620px;margin-bottom:36px}
+.head h2{font-size:clamp(30px,4.4vw,44px);font-weight:700}
+.head p{color:var(--muted);margin:14px 0 0}
+
+/* steps (a real sequence) */
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:0;counter-reset:s;border:1.5px solid var(--line);border-radius:20px;background:var(--surface);overflow:hidden}
+.step{padding:28px;counter-increment:s;border-right:1.5px solid var(--line)}
+.step:last-child{border-right:0}
+.step::before{content:counter(s);display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--accent);color:var(--accent-ink);font-weight:700;margin-bottom:16px}
+.step h3{font-size:22px;margin-bottom:8px}
+.step p{margin:0;color:var(--muted);font-size:16px}
+@media(max-width:860px){.steps{grid-template-columns:1fr}.step{border-right:0;border-bottom:1.5px solid var(--line)}.step:last-child{border-bottom:0}}
+
+/* beta explorer */
+.explorer{background:var(--surface);border-radius:24px;box-shadow:var(--shadow);padding:34px;display:grid;grid-template-columns:1fr 1.2fr;gap:36px;align-items:center}
+.seg{display:inline-flex;background:var(--paper);border:1.5px solid var(--line);border-radius:14px;padding:4px;margin:18px 0 8px}
+.seg button{font:600 16px "IBM Plex Sans",sans-serif;border:0;background:transparent;color:var(--muted);padding:10px 22px;border-radius:10px;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+.explorer h3{font-size:28px}
+.explorer p{color:var(--muted);margin:10px 0 0}
+.meter{margin:0 0 22px}
+.meter label{display:flex;justify-content:space-between;font-weight:600;font-size:15px;margin-bottom:8px}
+.bar{height:14px;border-radius:99px;background:var(--paper);border:1.5px solid var(--line);overflow:hidden}
+.bar i{display:block;height:100%;border-radius:99px;transition:width .5s cubic-bezier(.2,.7,.2,1)}
+#m1 i{background:var(--chosen)} #m2 i{background:var(--accent)}
+@media(max-width:860px){.explorer{grid-template-columns:1fr;padding:24px}}
+@media(prefers-reduced-motion:reduce){.bar i{transition:none}.reveal{animation:none}.btn{transition:none}html{scroll-behavior:auto}}
+
+/* facts */
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px}
+.fact{background:var(--surface);border:1.5px solid var(--line);border-radius:16px;padding:20px}
+.fact b{display:block;font:700 22px "Bricolage Grotesque",sans-serif}
+.fact span{color:var(--muted);font-size:15px}
+
+/* demo */
+.frame{background:var(--surface);border-radius:24px;box-shadow:var(--shadow);overflow:hidden;border:1.5px solid var(--line)}
+.frame .bar2{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 20px;border-bottom:1.5px solid var(--line);font-size:15px;color:var(--muted)}
+.frame iframe{display:block;width:100%;height:760px;border:0;background:var(--surface)}
+.note{color:var(--muted);font-size:15px;margin:14px 4px 0}
+
+footer{padding:40px 0 56px;border-top:1.5px solid var(--line);color:var(--muted);font-size:15px}
+footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <nav>
+    <strong>Qwen DPO Lab</strong>
+    <div class="links"><a href="#how">How it works</a><a href="#beta">Beta</a><a href="#demo">Try it</a><a href="#links">Links</a></div>
+  </nav>
+
+  <header class="hero">
+    <div>
+      <h1>Teaching a small model what people prefer</h1>
+      <p class="lead">I trained Qwen2.5-0.5B with Direct Preference Optimization so it learns to pick the kind of answer people rate higher. Compare it with the original and try your own prompt.</p>
+      <div class="btns">
+        <a class="btn primary" href="#demo">Try the models</a>
+        <a class="btn" href="https://huggingface.co/Maryam033/qwen2.5-0.5b-dpo-lab10" target="_blank" rel="noopener">View on Hugging Face</a>
+      </div>
+    </div>
+    <div class="pair" aria-label="Example of a preferred and a rejected answer">
+      <div class="prompt reveal">Prompt: Give one tip to manage study time.</div>
+      <div class="ans good reveal"><small>Preferred answer</small><p>Plan your week on Sunday: list every task, give each a time slot, and protect two focused study blocks a day.</p></div>
+      <div class="ans bad reveal"><small>Rejected answer</small><p>Study more and try not to waste time.</p></div>
+    </div>
+  </header>
+</div>
+
+<section id="how"><div class="wrap">
+  <div class="head"><h2>How the training works</h2><p>DPO skips the separate reward model. It learns directly from pairs of answers where people marked one as better.</p></div>
+  <div class="steps">
+    <div class="step"><h3>Collect pairs</h3><p>1,000 prompts from UltraFeedback, each with a chosen and a rejected answer.</p></div>
+    <div class="step"><h3>Train with DPO</h3><p>LoRA adapters nudge the model toward chosen answers and away from rejected ones, for 100 steps.</p></div>
+    <div class="step"><h3>Compare models</h3><p>Base, beta 0.1 and beta 0.5 answer the same six prompts, scored 1 to 5 by hand.</p></div>
+  </div>
+</div></section>
+
+<section id="beta" style="padding-top:0"><div class="wrap">
+  <div class="head"><h2>What beta changes</h2><p>Beta controls how far the model may move away from the original. Switch between the two runs.</p></div>
+  <div class="explorer">
+    <div>
+      <h3 id="bt">Beta 0.1</h3>
+      <div class="seg" role="group" aria-label="Choose beta">
+        <button type="button" data-b="0.1" aria-pressed="true">Beta 0.1</button>
+        <button type="button" data-b="0.5" aria-pressed="false">Beta 0.5</button>
+      </div>
+      <p id="bd">A light penalty. The model is free to change its style a lot to match preferences.</p>
+    </div>
+    <div>
+      <div class="meter" id="m1"><label><span>Freedom to change</span><span id="v1">High</span></label><div class="bar"><i style="width:85%"></i></div></div>
+      <div class="meter" id="m2"><label><span>Closeness to the base model</span><span id="v2">Lower</span></label><div class="bar"><i style="width:30%"></i></div></div>
+    </div>
+  </div>
+</div></section>
+
+<section style="padding-top:0"><div class="wrap">
+  <div class="facts">
+    <div class="fact"><b>Qwen2.5-0.5B</b><span>Base model</span></div>
+    <div class="fact"><b>LoRA, r = 8</b><span>Lightweight training</span></div>
+    <div class="fact"><b>100 steps</b><span>Learning rate 5e-6</span></div>
+    <div class="fact"><b>2 runs</b><span>Beta 0.1 and 0.5</span></div>
+  </div>
+</div></section>
+
+<section id="demo" style="padding-top:0"><div class="wrap">
+  <div class="head"><h2>Try it yourself</h2><p>Pick a model, write a prompt and compare the answers. The first reply can take a minute while the model wakes up.</p></div>
+  <div class="frame">
+    <div class="bar2"><span>Live demo on Hugging Face Spaces</span><a href="https://huggingface.co/spaces/Maryam033/qwen-dpo-demo" target="_blank" rel="noopener">Open in a new tab</a></div>
+    <!-- Replace with your Space URL: https://USERNAME-SPACENAME.hf.space -->
+    <iframe src="https://Maryam033-qwen-dpo-demo.hf.space" title="Qwen DPO demo" loading="lazy"></iframe>
+  </div>
+  <p class="note">If the demo does not load, the free Space may be asleep. Open it in a new tab to wake it up.</p>
+</div></section>
+
+<footer id="links"><div class="wrap">
+  <span>Lab 10: DPO Alignment</span>
+  <span>
+    <a href="https://huggingface.co/Maryam033/qwen2.5-0.5b-dpo-lab10" target="_blank" rel="noopener">Model</a> &nbsp;
+    <a href="https://huggingface.co/datasets/Maryam033/dpo-lab10-results" target="_blank" rel="noopener">Dataset</a> &nbsp;
+    <a href="https://github.com/Maryam033/qwen-dpo-demo" target="_blank" rel="noopener">GitHub</a>
+  </span>
+</div></footer>
+
+<script>
+(function(){
+  var info={
+    "0.1":{t:"Beta 0.1",d:"A light penalty. The model is free to change its style a lot to match preferences.",a:85,b:30,v1:"High",v2:"Lower"},
+    "0.5":{t:"Beta 0.5",d:"A strong penalty. The model learns preferences but stays close to how the base model writes.",a:35,b:85,v1:"Low",v2:"Higher"}
+  };
+  var btns=document.querySelectorAll(".seg button");
+  btns.forEach(function(btn){
+    btn.addEventListener("click",function(){
+      var k=btn.getAttribute("data-b"),x=info[k];
+      btns.forEach(function(o){o.setAttribute("aria-pressed",o===btn?"true":"false")});
+      document.getElementById("bt").textContent=x.t;
+      document.getElementById("bd").textContent=x.d;
+      document.querySelector("#m1 i").style.width=x.a+"%";
+      document.querySelector("#m2 i").style.width=x.b+"%";
+      document.getElementById("v1").textContent=x.v1;
+      document.getElementById("v2").textContent=x.v2;
+    });
+  });
+})();
+</script>
+</body>
+</html>
